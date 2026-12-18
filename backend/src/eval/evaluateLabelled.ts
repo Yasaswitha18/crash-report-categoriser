@@ -250,17 +250,17 @@ async function main() {
     console.log('\n--- FALSE SPLITS: NONE ---');
   }
 
-  // Holdout 50/50 split check (first 250 vs second 250) to verify stability on unseen half
+  // Subset consistency evaluations (first 250 vs second 250 of labelled-sample.txt; not independent holdout validation)
   const firstHalf = records.slice(0, Math.floor(records.length / 2));
   const secondHalf = records.slice(Math.floor(records.length / 2));
   const m1 = await runGroupingEvaluation(firstHalf);
   const m2 = await runGroupingEvaluation(secondHalf);
-  console.log('\n=== HOLDOUT SPLIT CHECK (Split A: first 250 | Split B: second 250) ===');
+  console.log('\n=== SUBSET EVALUATION (Subset A: first 250 | Subset B: second 250) ===');
   console.log(
-    `Split A: Precision=${(m1.precision * 100).toFixed(2)}%, Recall=${(m1.recall * 100).toFixed(2)}%, F1=${(m1.f1 * 100).toFixed(2)}% (${m1.totalPredictedClusters}/${m1.totalTrueClusters} clusters)`,
+    `Subset A: Precision=${(m1.precision * 100).toFixed(2)}%, Recall=${(m1.recall * 100).toFixed(2)}%, F1=${(m1.f1 * 100).toFixed(2)}% (${m1.totalPredictedClusters}/${m1.totalTrueClusters} clusters)`,
   );
   console.log(
-    `Split B: Precision=${(m2.precision * 100).toFixed(2)}%, Recall=${(m2.recall * 100).toFixed(2)}%, F1=${(m2.f1 * 100).toFixed(2)}% (${m2.totalPredictedClusters}/${m2.totalTrueClusters} clusters)`,
+    `Subset B: Precision=${(m2.precision * 100).toFixed(2)}%, Recall=${(m2.recall * 100).toFixed(2)}%, F1=${(m2.f1 * 100).toFixed(2)}% (${m2.totalPredictedClusters}/${m2.totalTrueClusters} clusters)`,
   );
 }
 

@@ -43,10 +43,10 @@ crash-report-categoriser/
 
 ## Technology Stack
 
-- **Backend**: Node.js `v24.19.0` (built-in `node:sqlite`), Express `4`, TypeScript `5.7`, Multer `2`, AdmZip
-- **Frontend**: React `19`, Vite `6`, TypeScript `5.7`, Tailwind CSS `3`, Recharts `2`, Lucide React
-- **Testing**: Vitest `3`, Supertest `7`
-- **Database**: SQLite (WAL mode, strict foreign keys, composite covering indexes)
+- **Backend**: Node.js `v24.19.0` (built-in `node:sqlite`), Express `4` (`^4.21.2`), TypeScript `5.7` (`^5.7.3`), Multer `2` (`^2.5.0`), AdmZip (`^0.5.16`)
+- **Frontend**: React `19` (`^19.0.0`), Vite `6` (`^6.1.0`), TypeScript `5.7` (`^5.7.3`), Tailwind CSS `3` (`^3.4.17`), Recharts `2` (`^2.15.1`), Lucide React (`^0.475.0`)
+- **Testing**: Vitest `3` (`^3.0.7`), Supertest `7` (`^7.0.0`)
+- **Database**: SQLite via Node built-in `node:sqlite` (`DatabaseSync`, WAL mode, `PRAGMA foreign_keys = ON`, composite covering indexes)
 
 ---
 
@@ -134,12 +134,13 @@ $env:SAMPLE_DATA_DIR="C:\path\to\data"
 npm test
 ```
 
-### Labelled-Sample Grouping Accuracy Evaluation
-Evaluates pairwise precision, recall, F1, cluster purity/completeness, false merges/splits, and a 50/50 holdout split against `labelled-sample.txt` (kept completely isolated from production grouping):
+### Labelled-Sample Grouping Evaluation
+Evaluates pairwise precision, recall, F1, cluster purity/completeness, and false merges/splits on the supplied `labelled-sample.txt` (500 reports, 37 ground-truth issues), plus two 250-report subset evaluations (first 250 and second 250 reports):
 ```powershell
 cd backend
 npm run eval -- "C:\path\to\labelled-sample.txt"
 ```
+> **Note on Evaluation Scope**: Ground-truth `issue_id` labels are parsed **only** inside `evaluateLabelled.ts` to compute metrics and are stripped before feeding reports into the production `CrashRepository.ingestStream` pipeline—labels never enter production grouping, fingerprints, or candidate retrieval. On the supplied `labelled-sample.txt`, `npm run eval` measured **100.00% pairwise F1** (`TP=6922, FP=0, FN=0`, `37/37` exact clusters) and **100.00% F1** on both 250-report subsets (`35/35` and `33/33`). Because `labelled-sample.txt` was used during algorithm development and threshold tuning (`0.78`), and because the first-250 and second-250 subsets share 31 of 37 issues from the same dataset, those numbers reflect performance on the supplied labelled sample and subset consistency rather than independent holdout validation.
 
 ### Synthetic Scale & Index Benchmarks
 Measures streaming throughput, heap memory delta across 1k–50k reports, and indexed lookup vs full-table scan speedups:
@@ -176,8 +177,10 @@ Follow these steps to verify or record the complete end-to-end demonstration:
 ### Assumptions & Limitations
 - **Operating System Tested**: Windows 11 (`Node.js v24.19.0`, `npm 11.17.0`).
 - **Format Assumption**: Reports begin with `=== report <ID> ===`, metadata precedes the blank line/trace, and `time` follows ISO-8601 UTC/offset syntax. Reports lacking `user:` remain valid and increment report/crash counts without inflating unique user counts.
-- **Extreme Refactoring Tradeoff**: If a new release simultaneously changes exception class, message text, *and* every application class/method/package name with no shared caller frame, the conservative `0.78` matcher creates a new issue rather than risking false merges across unrelated bugs.
-- **Language Focus**: Optimized for JVM/Android/Kotlin/Java stack traces (as in the supplied dataset) with basic fallback patterns for Python (`File "...", line N`) and native (`#NN pc ...`) frames; unfamiliar third-party libraries outside the framework prefix list are treated conservatively as application frames.
+- **Renamed & Moved Symbols**: Method renames within the same class/module and class moves within the same app namespace are supported via token similarity and ordered LCS (`>= 0.78`). However, if a release simultaneously renames both class and method across unrelated packages, or renames symbols alongside altered exception types/messages with no shared caller frame, the conservative `0.78` matcher creates a separate issue rather than risking false merges.
+- **Unfamiliar Application Frameworks & Helper Conventions**: `FRAMEWORK_PREFIXES` and `BOILERPLATE_SYMBOL_PATTERNS` cover common JVM/Android/Kotlin/Square/JetBrains libraries, and `SHARED_ENTRY_*` covers common helper patterns (`Base*`, `get*`, `is*`, `check`, `parse*`, `ApiClient`, `Dates`). Unfamiliar third-party SDKs outside `FRAMEWORK_PREFIXES` are treated conservatively as application frames, which can reduce similarity if multiple shifting third-party frames sit above app code, and unseen helper naming conventions rely on general stack divergence rather than the explicit shared-helper guard.
+- **Language Scope**: Primarily designed for JVM/Android/Kotlin/Java stack traces (matching the assignment format), with basic fallback frame regexes for Python (`File "...", line N`) and native (`#NN pc ...`) frames.
+- **Tuning Scope**: Although zero package names, `issue_id` labels, or cluster mappings from the supplied dataset are hardcoded, `labelled-sample.txt` and `reports-week1..4.txt` were used during development and threshold tuning (`0.78`); synthetic tests verify independent package/class patterns in isolation, not real-world unseen app accuracy.
 
 ### AI Tool Usage Disclosure
 AI coding assistance (Google DeepMind Antigravity) was used to accelerate dataset profiling scripts, design and implement the TypeScript backend/frontend modules, generate unit/integration/benchmark tests, and verify documentation. All grouping logic, threshold tuning, test runs, and evaluation results were empirically executed and verified locally against the supplied dataset and automated test suite.
