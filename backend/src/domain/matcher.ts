@@ -338,7 +338,7 @@ export function matchReportToIssue(
     const variantMatches = candidates.filter((c) => variantCandidateIds.has(c.issueId));
     for (const cand of variantMatches) {
       const check = scoreCandidateMatch(sig, cand.signature);
-      if (check.score >= 0.65) {
+      if (check.score >= 0.5) {
         return {
           issueId: cand.issueId,
           method: 'variant_fp',
@@ -418,6 +418,15 @@ export function generateIssueTitle(
 
   const rawSummary = (sig.normalizedRootMessage || sig.normalizedPrimaryMessage || '')
     .replace(/\?[a-zA-Z0-9_=&<>]+/g, '')
+    .replace(/<UUID>/g, '[id]')
+    .replace(/<HEX>/g, '[hex]')
+    .replace(/<TS>/g, '[timestamp]')
+    .replace(/<DATE>/g, '[date]')
+    .replace(/<LOCALE>/g, '[locale]')
+    .replace(/<PACK>/g, '[pack]')
+    .replace(/<KEY>/g, '[key]')
+    .replace(/<FILE>/g, '[file]')
+    .replace(/<N>/g, '*')
     .replace(/\s+/g, ' ')
     .trim();
   const conciseSummary =

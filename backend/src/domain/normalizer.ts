@@ -257,9 +257,11 @@ export function normalizeErrorMessage(rawMessage: string): string {
     }
     return m.replace(/-?\d+$/, '<N>');
   });
-  msg = msg.replace(/\b\d+\s*(?:bytes?|KB|MB|GB)\b/gi, '<N> bytes');
-  msg = msg.replace(/\bfootprint\s+\d+/gi, 'footprint <N>');
   msg = msg.replace(/\bexpected\s+\d+\s+but\s+got\s+\d+/gi, 'expected <N> but got <N>');
+  msg = msg.replace(/\b\d+\s*(?:free\s+)?(?:bytes?|KB|MB|GB)\b/gi, '<N> bytes');
+  msg = msg.replace(/\b(?:target\s+footprint|growth\s+limit|footprint)\s+\d+/gi, (m) =>
+    m.replace(/\d+$/, '<N>'),
+  );
   msg = msg.replace(/\bfor\s+\d+\s+entries\b/gi, 'for <N> entries');
   msg = msg.replace(/:\d+:\s*Caller\b/g, ':<N>: Caller');
 
