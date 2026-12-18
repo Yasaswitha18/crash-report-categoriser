@@ -7,6 +7,7 @@ dist/
 **/dist/
 build/
 coverage/
+*.tsbuildinfo
 
 # Database & local runtime artifacts
 *.db
