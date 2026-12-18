@@ -192,10 +192,15 @@ java.lang.NullPointerException
   });
 
   it('streams real supplied week 1 file if present without crashing', async () => {
-    const week1Path = path.resolve(
-      'C:/Users/yasas/.gemini/antigravity/brain/e03ea54f-cac4-4c2b-9a4f-21f43d3fde1f/scratch/supplied-data/crash-report-categoriser/data/reports-week1.txt',
-    );
-    if (!fs.existsSync(week1Path)) return;
+    const sampleDir = process.env.SAMPLE_DATA_DIR;
+    const candidates = [
+      sampleDir ? path.join(sampleDir, 'reports-week1.txt') : '',
+      path.resolve('../sample-data/data/reports-week1.txt'),
+      path.resolve('../sample-data/crash-report-categoriser/data/reports-week1.txt'),
+      path.resolve('data/reports-week1.txt'),
+    ].filter(Boolean);
+    const week1Path = candidates.find((p) => fs.existsSync(p));
+    if (!week1Path) return;
     let valid = 0;
     let invalid = 0;
     for await (const rec of streamParseReports(fs.createReadStream(week1Path, { encoding: 'utf8' }))) {

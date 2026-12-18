@@ -27,6 +27,29 @@ function shortClassName(fqcn: string): string {
   return dot >= 0 ? fqcn.slice(dot + 1) : fqcn;
 }
 
+const GENERIC_CLASS_TOKENS = new Set([
+  'fragment',
+  'activity',
+  'view',
+  'viewmodel',
+  'model',
+  'adapter',
+  'worker',
+  'service',
+  'manager',
+  'helper',
+  'handler',
+  'controller',
+  'repository',
+  'store',
+  'provider',
+  'util',
+  'utils',
+  'impl',
+  'base',
+  'companion',
+]);
+
 function splitCamelTokens(text: string): string[] {
   return text
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
@@ -34,6 +57,21 @@ function splitCamelTokens(text: string): string[] {
     .toLowerCase()
     .split(/\s+/)
     .filter((t) => t.length >= 2);
+}
+
+function classDomainTokens(className: string): string[] {
+  const outer = className.split('$')[0] ?? className;
+  const tokens = splitCamelTokens(outer).filter((t) => !GENERIC_CLASS_TOKENS.has(t));
+  return tokens.length > 0 ? tokens : splitCamelTokens(outer);
+}
+
+function hasClassDomainOverlap(a: StackFrame, b: StackFrame): boolean {
+  const aOuter = a.className.split('$')[0] ?? a.className;
+  const bOuter = b.className.split('$')[0] ?? b.className;
+  if (aOuter === bOuter) return true;
+  const tokA = classDomainTokens(a.className);
+  const tokB = new Set(classDomainTokens(b.className));
+  return tokA.some((t) => tokB.has(t));
 }
 
 function diceCoefficient(aTokens: string[], bTokens: string[]): number {
@@ -81,12 +119,12 @@ function frameSimilarity(a: StackFrame, b: StackFrame): number {
   if (!sameModule) return 0;
 
   const symSim = diceCoefficient(
-    splitCamelTokens(`${a.className} ${a.methodName}`),
-    splitCamelTokens(`${b.className} ${b.methodName}`),
+    [...classDomainTokens(a.className), ...splitCamelTokens(a.methodName)],
+    [...classDomainTokens(b.className), ...splitCamelTokens(b.methodName)],
   );
 
-  // Only credit soft symbol similarity within the same package/module when naming overlaps meaningfully
-  return symSim >= 0.35 ? 0.35 + symSim * 0.45 : 0.15;
+  // Only credit soft symbol similarity within the same package/module when domain naming overlaps meaningfully
+  return symSim >= 0.35 && hasClassDomainOverlap(a, b) ? 0.35 + symSim * 0.45 : 0;
 }
 
 function weightedLcsFrames(framesA: StackFrame[], framesB: StackFrame[]): number {
@@ -171,6 +209,10 @@ export function hasMessageDiscriminatorConflict(msgA: string, msgB: string): boo
   if (compA && compB && compA !== compB) return true;
 
   return false;
+}
+
+function sigMessageSpecific(messageShape: string): boolean {
+  return messageShape.length >= 25 && !isNullSentinelMessage(messageShape);
 }
 
 function isNullSentinelMessage(msg: string): boolean {
@@ -279,12 +321,25 @@ export function scoreCandidateMatch(
     return { score: 0, reason: 'app_vs_framework_mismatch' };
   }
 
-  // Extra safety: if top app frames are completely different classes AND messages differ significantly, do not merge
+  // Extra safety: prevent merging unrelated top classes sharing only a generic caller/message
   if (incoming.hasAppFrames && candidate.hasAppFrames) {
     const topA = incoming.appFrames[0]!;
     const topB = candidate.appFrames[0]!;
-    if (topA.stableSymbol !== topB.stableSymbol && msgSim < 0.75 && stackSim < 0.65) {
-      return { score: 0, reason: 'divergent_top_frame_and_message' };
+    const suffix = contiguousSuffixMatch(incoming.appFrames, candidate.appFrames);
+    if (topA.stableSymbol !== topB.stableSymbol && suffix === 0) {
+      if (msgSim < 0.75 && stackSim < 0.65) {
+        return { score: 0, reason: 'divergent_top_frame_and_message' };
+      }
+      if (!hasClassDomainOverlap(topA, topB)) {
+        const sharedDeepCallers = incoming.appFrames
+          .slice(1)
+          .filter((f) => candidate.appFrames.slice(1).some((c) => c.stableSymbol === f.stableSymbol))
+          .length;
+        const specificExactMsg = sigMessageSpecific(incoming.messageShape) && msgSim === 1.0;
+        if (sharedDeepCallers < 2 || !specificExactMsg) {
+          return { score: 0, reason: 'divergent_top_app_class' };
+        }
+      }
     }
   }
 

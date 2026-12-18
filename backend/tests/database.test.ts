@@ -206,6 +206,22 @@ java.io.IOException: timeout
       expect(reportsRes.body.data.total).toBe(2);
       expect(reportsRes.body.data.totalPages).toBe(2);
 
+      const importsRes = await request(ctx.app).get('/api/imports?order=asc');
+      expect(importsRes.status).toBe(200);
+      expect(importsRes.body.data.total).toBe(2);
+      expect(importsRes.body.data.items[0].importOrder).toBe(1);
+      expect(importsRes.body.data.items[1].importOrder).toBe(2);
+
+      // Validation & 404 handling
+      const badStatus = await request(ctx.app).get('/api/issues?status=invalid_status');
+      expect(badStatus.status).toBe(400);
+      const badPage = await request(ctx.app).get('/api/issues?page=0');
+      expect(badPage.status).toBe(400);
+      const missingIssue = await request(ctx.app).get('/api/issues/ISS-9999');
+      expect(missingIssue.status).toBe(404);
+      const missingFile = await request(ctx.app).post('/api/import');
+      expect(missingFile.status).toBe(400);
+
       // Reset everything
       const resetRes = await request(ctx.app).post('/api/reset');
       expect(resetRes.status).toBe(200);

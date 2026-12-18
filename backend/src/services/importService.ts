@@ -95,7 +95,8 @@ export class ImportService {
   }
 
   async importSingleFile(file: UploadedFileInput): Promise<BatchImportResult> {
-    return this.importBatch([file], 'preserve');
+    const isZip = path.extname(file.originalName).toLowerCase() === '.zip';
+    return this.importBatch([file], isZip ? 'chronological' : 'preserve');
   }
 
   async importBatch(

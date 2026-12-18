@@ -87,6 +87,17 @@ export function buildFingerprints(sig: NormalizedReportSignature): CandidateFing
     const topBaseClass = `${topApp.packageName}.${topApp.className.split('$')[0] ?? topApp.className}`;
     const topOuterShort = `${topApp.className.split('$')[0] ?? topApp.className}.${topApp.methodName}`;
     indexKeys.push({
+      fpType: 'blk_exc_top',
+      value: sha256(`${sig.exceptionFamily}|${topApp.stableSymbol}`),
+    });
+    if (sig.appFrames.length >= 2) {
+      const top2 = sig.appFrames.slice(0, 2).map((f) => f.stableSymbol).join('>');
+      indexKeys.push({
+        fpType: 'blk_app2',
+        value: sha256(`${sig.exceptionFamily}|${top2}`),
+      });
+    }
+    indexKeys.push({
       fpType: 'blk_exc_cls',
       value: sha256(`${sig.exceptionFamily}|${topBaseClass}`),
     });
@@ -94,16 +105,13 @@ export function buildFingerprints(sig: NormalizedReportSignature): CandidateFing
       fpType: 'blk_cls_method',
       value: sha256(`${sig.exceptionFamily}|${topOuterShort}`),
     });
+  }
+
+  if (sig.messageShape.length >= 12) {
     indexKeys.push({
-      fpType: 'blk_exc_top',
-      value: sha256(`${sig.exceptionFamily}|${topApp.stableSymbol}`),
+      fpType: 'blk_msg',
+      value: sha256(`${sig.exceptionFamily}|${sig.messageShape}`),
     });
-    if (topApp.packageName) {
-      indexKeys.push({
-        fpType: 'blk_pkg_exc',
-        value: sha256(`${sig.exceptionFamily}|${topApp.packageName}`),
-      });
-    }
   }
 
   if (sig.appFrames.length >= 2) {
@@ -121,18 +129,10 @@ export function buildFingerprints(sig: NormalizedReportSignature): CandidateFing
     }
   }
 
-  if (sig.appFrames.length >= 1) {
-    const top2 = sig.appFrames.slice(0, 2).map((f) => f.stableSymbol).join('>');
+  if (topApp && topApp.packageName) {
     indexKeys.push({
-      fpType: 'blk_app2',
-      value: sha256(`${sig.exceptionFamily}|${top2}`),
-    });
-  }
-
-  if (sig.messageShape.length >= 12) {
-    indexKeys.push({
-      fpType: 'blk_msg',
-      value: sha256(`${sig.exceptionFamily}|${sig.messageShape}`),
+      fpType: 'blk_pkg_exc',
+      value: sha256(`${sig.exceptionFamily}|${topApp.packageName}`),
     });
   }
 

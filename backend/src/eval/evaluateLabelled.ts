@@ -176,16 +176,31 @@ async function runGroupingEvaluation(records: EvalReport[]): Promise<PairwiseMet
   };
 }
 
-async function main() {
-  const defaultPath =
-    process.env.LABELLED_PATH ??
-    process.argv[2] ??
-    'C:/Users/yasas/.gemini/antigravity/brain/e03ea54f-cac4-4c2b-9a4f-21f43d3fde1f/scratch/supplied-data/crash-report-categoriser/data/labelled-sample.txt';
+function resolveLabelledPath(): string | null {
+  const candidates = [
+    process.env.LABELLED_PATH,
+    process.argv[2],
+    process.env.SAMPLE_DATA_DIR ? path.join(process.env.SAMPLE_DATA_DIR, 'labelled-sample.txt') : undefined,
+    path.resolve('data/labelled-sample.txt'),
+    path.resolve('../data/labelled-sample.txt'),
+    path.resolve('../sample-data/data/labelled-sample.txt'),
+    path.resolve('../sample-data/crash-report-categoriser/data/labelled-sample.txt'),
+  ].filter((c): c is string => Boolean(c));
 
-  const resolved = path.resolve(defaultPath);
-  if (!fs.existsSync(resolved)) {
-    console.error(`Labelled dataset not found at: ${resolved}`);
-    console.error('Pass path as first CLI argument or set LABELLED_PATH env var.');
+  for (const candidate of candidates) {
+    const resolved = path.resolve(candidate);
+    if (fs.existsSync(resolved)) {
+      return resolved;
+    }
+  }
+  return null;
+}
+
+async function main() {
+  const resolved = resolveLabelledPath();
+  if (!resolved) {
+    console.error('Labelled dataset (labelled-sample.txt) not found.');
+    console.error('Pass the path as the first CLI argument (`npm run eval -- <path>`) or set LABELLED_PATH / SAMPLE_DATA_DIR.');
     process.exit(1);
   }
 

@@ -305,5 +305,22 @@ Caused by: android.os.TransactionTooLargeException: data parcel size 1605226 byt
       }),
     );
     expect(fw2.issueId).not.toBe(fw1.issueId);
+
+    // Distinct feature fragments calling the same activity navigator must stay separate
+    const prof = g.ingest(
+      makeReport({
+        stackTrace: `java.lang.IllegalStateException: Fragment not attached
+\tat com.acme.notes.ui.ProfileFragment.onResume(ProfileFragment.kt:44)
+\tat com.acme.notes.ui.MainActivity.open(MainActivity.kt:90)`,
+      }),
+    );
+    const sett = g.ingest(
+      makeReport({
+        stackTrace: `java.lang.IllegalStateException: Fragment not attached
+\tat com.acme.notes.ui.SettingsFragment.onResume(SettingsFragment.kt:52)
+\tat com.acme.notes.ui.MainActivity.open(MainActivity.kt:90)`,
+      }),
+    );
+    expect(sett.issueId).not.toBe(prof.issueId);
   });
 });
